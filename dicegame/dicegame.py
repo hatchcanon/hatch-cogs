@@ -203,12 +203,13 @@ class LeaderboardTabButton(discord.ui.Button):
 
 
 class LeaderboardView(discord.ui.LayoutView):
-    """Components v2 leaderboard with Won / Lost tabs"""
+    """Components v2 leaderboard with Won / Lost / Net tabs"""
 
     # tab -> (button label, emoji, accent colour)
     TABS = {
         "won": ("Most Won", "🏆", discord.Color.green()),
         "lost": ("Most Lost", "💸", discord.Color.red()),
+        "net": ("Net", "⚖️", discord.Color.gold()),
     }
     MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
 
@@ -222,18 +223,30 @@ class LeaderboardView(discord.ui.LayoutView):
     def build(self, disabled: bool = False) -> None:
         label, emoji, colour = self.TABS[self.tab]
 
-        ranked = sorted(
-            ((member_id, data.get(self.tab, 0)) for member_id, data in self.stats.items()),
-            key=lambda entry: entry[1],
-            reverse=True,
-        )
-        ranked = [entry for entry in ranked if entry[1] > 0][:LEADERBOARD_SIZE]
+        if self.tab == "net":
+            values = (
+                (member_id, data.get("won", 0) - data.get("lost", 0))
+                for member_id, data in self.stats.items()
+                if data.get("won", 0) or data.get("lost", 0)
+            )
+        else:
+            values = (
+                (member_id, data.get(self.tab, 0))
+                for member_id, data in self.stats.items()
+                if data.get(self.tab, 0) > 0
+            )
+        ranked = sorted(values, key=lambda entry: entry[1], reverse=True)[:LEADERBOARD_SIZE]
 
         if ranked:
             lines = []
             for position, (member_id, amount) in enumerate(ranked, start=1):
                 rank = self.MEDALS.get(position, f"`#{position}`")
-                lines.append(f"{rank} <@{member_id}> — **{humanize_number(amount)}** credits")
+                if self.tab == "net":
+                    sign = "+" if amount > 0 else "-" if amount < 0 else ""
+                    shown = f"{sign}{humanize_number(abs(amount))}"
+                else:
+                    shown = humanize_number(amount)
+                lines.append(f"{rank} <@{member_id}> — **{shown}** credits")
             body = "\n".join(lines)
         else:
             body = "Nobody is on this board yet. Play `/dicegame` to get on it!"

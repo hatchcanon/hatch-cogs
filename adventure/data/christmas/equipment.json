@@ -1,0 +1,286 @@
+{
+  "belt": {
+    "Ribbon Sash": {
+      "dex": 1,
+      "int": 1
+    },
+    "Elf Tool Belt": {
+      "att": 1,
+      "dex": 1
+    },
+    "String of Christmas Lights": {
+      "dex": 2
+    },
+    "Sleigh Harness": {
+      "att": 2,
+      "int": 2
+    },
+    "Velvet Cummerbund": {
+      "att": 1,
+      "int": 1
+    }
+  },
+  "boots": {
+    "Wool Socks": {
+      "att": 1,
+      "dex": -1,
+      "int": 1
+    },
+    "Fuzzy Slippers": {},
+    "Snow Boots": {
+      "att": 2,
+      "cha": 2,
+      "dex": -1,
+      "int": 2
+    },
+    "Ice Skates": {
+      "dex": 1
+    },
+    "Snowshoes": {
+      "att": 2
+    }
+  },
+  "charm": {
+    "Candy Cane Pin": {
+      "att": 1,
+      "cha": 1,
+      "int": 2,
+      "luck": 1
+    },
+    "Lump of Coal": {
+      "att": 1,
+      "cha": 3,
+      "int": 1,
+      "luck": 1
+    },
+    "Glass Bauble": {
+      "att": 2,
+      "cha": 1,
+      "int": 2
+    },
+    "Page of the Naughty List": {
+      "att": 3,
+      "dex": 1,
+      "int": 3,
+      "luck": 2
+    }
+  },
+  "chest": {
+    "Ugly Christmas Sweater": {
+      "att": 1,
+      "cha": 1
+    },
+    "Reindeer Hide Coat": {
+      "att": 3,
+      "cha": 1,
+      "dex": -2,
+      "int": 2
+    },
+    "Wool Sweater": {
+      "att": 2,
+      "cha": 2,
+      "dex": -1,
+      "int": 2,
+      "luck": 1
+    },
+    "Choir Robes": {
+      "att": 0,
+      "cha": 0,
+      "dex": 2,
+      "int": 2,
+      "luck": 2
+    },
+    "Velvet Waistcoat": {
+      "att": 1,
+      "cha": 1,
+      "dex": 3,
+      "int": 1,
+      "luck": 1
+    }
+  },
+  "gloves": {
+    "Snowball Gauntlets": {
+      "att": 2,
+      "cha": -1,
+      "dex": 2,
+      "int": -2
+    },
+    "Wool Mittens": {
+      "att": 2,
+      "cha": 1,
+      "dex": -1,
+      "int": 2
+    },
+    "Oven Mitts": {
+      "dex": 1
+    },
+    "Gift-Wrapping Gloves": {
+      "att": 1
+    }
+  },
+  "head": {
+    "Caroler's Top Hat": {
+      "att": 1,
+      "cha": 3,
+      "dex": 2,
+      "int": 3,
+      "luck": 2
+    },
+    "Snow Goggles": {
+      "att": 1,
+      "dex": 2,
+      "luck": 1
+    },
+    "Earmuffs": {
+      "att": 2,
+      "cha": 0,
+      "dex": -1,
+      "int": 2,
+      "luck": 0
+    },
+    "Jingle Bell Cap": {
+      "att": 2
+    },
+    "Paper Cracker Crown": {
+      "att": 1,
+      "int": 1
+    }
+  },
+  "left": {
+    "Sled Shield": {
+      "att": 3,
+      "cha": 1,
+      "dex": -2,
+      "int": 1
+    },
+    "Gingerbread Buckler": {
+      "att": 2,
+      "int": 2
+    },
+    "Present Box": {
+      "att": 1,
+      "cha": 1,
+      "int": 1
+    },
+    "Carol Songbook": {
+      "cha": 2,
+      "dex": 2,
+      "int": 3,
+      "luck": 2
+    },
+    "Letter to Santa": {
+      "dex": -2,
+      "int": 2,
+      "luck": 2
+    }
+  },
+  "legs": {
+    "Flannel Pajama Pants": {
+      "att": 1,
+      "cha": 1,
+      "dex": 1,
+      "int": 1
+    },
+    "Elf Leggings": {
+      "att": 2,
+      "int": 2
+    },
+    "Striped Stockings": {
+      "dex": 1,
+      "luck": 1
+    },
+    "Velvet Trousers": {
+      "att": 2,
+      "cha": 1,
+      "int": 2
+    },
+    "Long Johns": {
+      "att": 1,
+      "dex": 2,
+      "int": 1
+    }
+  },
+  "neck": {
+    "Wool Scarf": {
+      "att": 2,
+      "dex": 1,
+      "int": 2,
+      "luck": 1
+    },
+    "Holly Bow Tie": {
+      "att": 1,
+      "int": 1
+    },
+    "Jingle Bell Necklace": {
+      "att": 3,
+      "cha": 2,
+      "dex": 2,
+      "int": 3,
+      "luck": 2
+    }
+  },
+  "right": {
+    "Candy Cane": {
+      "att": 1,
+      "cha": -1
+    },
+    "Icicle Dagger": {
+      "att": 2,
+      "dex": 2,
+      "luck": 1
+    },
+    "Nutcracker Sabre": {
+      "att": 2,
+      "cha": 1
+    },
+    "Star Wand": {
+      "dex": 2,
+      "int": 2,
+      "luck": 1
+    },
+    "Rolling Pin": {
+      "att": 2
+    }
+  },
+  "ring": {
+    "Gold Ring": {
+      "att": 2,
+      "cha": 1,
+      "dex": 1,
+      "int": 2,
+      "luck": 1
+    },
+    "Holly Ring": {
+      "att": 1,
+      "cha": 1,
+      "int": 1
+    }
+  },
+  "two handed": {
+    "Yule Log": {
+      "cha": 3,
+      "int": 5,
+      "luck": 2
+    },
+    "Snow Blower": {
+      "att": 4,
+      "cha": 2,
+      "dex": 3,
+      "luck": 2
+    },
+    "Giant Candy Cane": {
+      "att": 4,
+      "cha": 2
+    },
+    "Star-Topped Staff": {
+      "cha": 1,
+      "dex": 1,
+      "int": 3,
+      "luck": 1
+    },
+    "Krampus Birch Switch": {
+      "att": 5,
+      "dex": -2
+    }
+  }
+}
