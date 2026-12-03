@@ -78,9 +78,9 @@
     "Monster Mash Dracula Cape": {"slot": ["chest"], "set": "Monster Mash", "parts": 9, "att": 10, "cha": 15, "dex": 5, "rarity": "set"},
     "Monster Mash Mummy Wraps": {"slot": ["legs"], "set": "Monster Mash", "parts": 9, "att": 8, "dex": 8, "rarity": "set"},
     "Monster Mash Wolf Man Claws": {"slot": ["gloves"], "set": "Monster Mash", "parts": 9, "att": 10, "dex": 5, "rarity": "set"},
-    "Monster Mash Bride's Beehive Wig": {"slot": ["head"], "set": "Monster Mash", "parts": 9, "att": 5, "cha": 8, "int": 8, "rarity": "set"},
+    "Monster Mash Brides Beehive Wig": {"slot": ["head"], "set": "Monster Mash", "parts": 9, "att": 5, "cha": 8, "int": 8, "rarity": "set"},
     "Monster Mash Gill-Man Flippers": {"slot": ["boots"], "set": "Monster Mash", "parts": 9, "att": 5, "dex": 12, "rarity": "set"},
-    "Monster Mash Phantom's Signet": {"slot": ["ring"], "set": "Monster Mash", "parts": 9, "cha": 15, "luck": 10, "rarity": "set"},
-    "Monster Mash Jack-o'-Lantern Charm": {"slot": ["charm"], "set": "Monster Mash", "parts": 9, "int": 10, "luck": 10, "rarity": "set"},
+    "Monster Mash Phantoms Signet": {"slot": ["ring"], "set": "Monster Mash", "parts": 9, "cha": 15, "luck": 10, "rarity": "set"},
+    "Monster Mash Jack-O-Lantern Charm": {"slot": ["charm"], "set": "Monster Mash", "parts": 9, "int": 10, "luck": 10, "rarity": "set"},
     "Monster Mash Invisible Man Bandage Belt": {"slot": ["belt"], "set": "Monster Mash", "parts": 9, "att": 5, "int": 12, "rarity": "set"}
 }

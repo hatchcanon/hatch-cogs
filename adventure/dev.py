@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 import asyncio
+import difflib
 import logging
 import random
 from string import ascii_letters, digits
-from typing import Optional, Union
+from typing import List, Optional, Union
 
 import discord
 from redbot.core import commands
@@ -13,7 +14,7 @@ from redbot.core.utils.chat_formatting import bold, box, humanize_number, pagify
 from .abc import AdventureMixin
 from .bank import bank
 from .cart import Trader
-from .charsheet import Character
+from .charsheet import Character, Item
 from .constants import DEV_LIST, Rarities, Slot
 from .converters import RarityConverter, SlotConverter
 from .helpers import escape, is_dev
@@ -309,3 +310,150 @@ class DevCommands(AdventureMixin):
             clear_reactions_after=True,
             timeout=60,
         ).start(ctx=ctx)
+
+    @staticmethod
+    def _fuzzy_find(query: str, names: List[str]) -> List[str]:
+        """Find names matching `query`: exact, then substring, then close spelling.
+
+        Case and apostrophes are ignored, so "santas coat" finds "Santa'S Red Velvet Coat".
+        Returns one name for a clear match, several for an ambiguous one, or none.
+        """
+
+        def norm(text: str) -> str:
+            return " ".join(text.lower().replace("'", "").replace("\N{RIGHT SINGLE QUOTATION MARK}", "").split())
+
+        # Typed exactly (ignoring case): lets you pick "Santa'S Coat" over "Santas Coat" when both exist.
+        raw = [name for name in names if name.lower() == query.strip().lower()]
+        if raw:
+            return raw[:1]
+        q = norm(query)
+        normed = {name: norm(name) for name in names}
+        exact = [name for name, n in normed.items() if n == q]
+        if exact:
+            return exact[:1]
+        words = q.split()
+        contains = [name for name, n in normed.items() if all(w in n for w in words)]
+        if contains:
+            return sorted(contains)
+        close = difflib.get_close_matches(q, list(normed.values()), n=5, cutoff=0.5)
+        return [name for name, n in normed.items() if n in close]
+
+    async def _send_matches(self, ctx: commands.Context, query: str, matches: List[str]) -> bool:
+        """Tell the user when `query` matched nothing or too much. Returns True when there's one match."""
+        if len(matches) == 1:
+            return True
+        if not matches:
+            await ctx.send(_("No set piece matches `{query}`.").format(query=query))
+        else:
+            listing = "\n".join(f"- {m}" for m in matches[:15])
+            more = _("\n…and {n} more.").format(n=len(matches) - 15) if len(matches) > 15 else ""
+            await ctx.send(
+                _("`{query}` matches several pieces, so be more specific:\n{listing}{more}").format(
+                    query=query, listing=listing, more=more
+                )
+            )
+        return False
+
+    @commands.group(name="devsetpiece")
+    @commands.is_owner()
+    async def devsetpiece(self, ctx: commands.Context):
+        """[Dev] Give or take specific set pieces.
+
+        Piece names are matched loosely: any part of the name works, case and apostrophes are ignored.
+        """
+
+    @devsetpiece.command(name="add")
+    async def devsetpiece_add(
+        self, ctx: commands.Context, member: discord.Member, amount: Optional[int] = 1, *, piece: str
+    ):
+        """[Dev] Give a member a set piece from this theme's tr_set.json.
+
+        Example: `[p]devsetpiece add @member santas coat`
+        """
+        if amount < 1:
+            return await ctx.send(_("Amount has to be at least 1."))
+        if not await self.no_dev_prompt(ctx):
+            return
+        matches = self._fuzzy_find(piece, list(self.TR_GEAR_SET.keys()))
+        if not await self._send_matches(ctx, piece, matches):
+            return
+        name = matches[0]
+        async with self.get_lock(member):
+            try:
+                c = await Character.from_json(ctx, self.config, member, self._daily_bonus)
+            except Exception as exc:
+                log.exception("Error with the new character sheet", exc_info=exc)
+                return
+            item = Item.from_json(ctx, {name: self.TR_GEAR_SET[name]})
+            item.owned = amount
+            await c.add_to_backpack(item, number=amount)
+            await self.config.user(member).set(await c.to_json(ctx, self.config))
+        await ctx.send(
+            _("Gave {amount}x **{item}** (set `{set}`) to {member}.").format(
+                amount=amount, item=item.name, set=item.set, member=escape(member.display_name)
+            )
+        )
+
+    @devsetpiece.command(name="remove")
+    async def devsetpiece_remove(
+        self, ctx: commands.Context, member: discord.Member, amount: Optional[int] = 1, *, piece: str
+    ):
+        """[Dev] Take a set piece from a member, from their backpack first, then their equipped gear.
+
+        This searches the member's own items, so it also finds old pieces whose names no longer
+        match tr_set.json (like "Santa'S Red Velvet Coat").
+
+        Example: `[p]devsetpiece remove @member 2 santas coat`
+        """
+        if amount < 1:
+            return await ctx.send(_("Amount has to be at least 1."))
+        if not await self.no_dev_prompt(ctx):
+            return
+        async with self.get_lock(member):
+            try:
+                c = await Character.from_json(ctx, self.config, member, self._daily_bonus)
+            except Exception as exc:
+                log.exception("Error with the new character sheet", exc_info=exc)
+                return
+            equipped = {}
+            for slot in Slot:
+                if slot is Slot.two_handed:
+                    continue
+                item = getattr(c, slot.name)
+                if item is not None and item.rarity is Rarities.set:
+                    equipped.setdefault(item.name, item)
+            in_pack = {n: i for n, i in c.backpack.items() if i.rarity is Rarities.set}
+            matches = self._fuzzy_find(piece, sorted(set(in_pack) | set(equipped)))
+            if not await self._send_matches(ctx, piece, matches):
+                return
+            name = matches[0]
+
+            removed_pack = 0
+            if name in in_pack:
+                owned = c.backpack[name].owned
+                removed_pack = min(amount, owned)
+                if removed_pack >= owned:
+                    del c.backpack[name]
+                else:
+                    c.backpack[name].owned -= removed_pack
+            removed_worn = False
+            if removed_pack < amount and name in equipped:
+                item = equipped[name]
+                if item.slot is Slot.two_handed:
+                    c.left = None
+                    c.right = None
+                else:
+                    setattr(c, item.slot.name, None)
+                removed_worn = True
+            await self.config.user(member).set(await c.to_json(ctx, self.config))
+
+        parts = []
+        if removed_pack:
+            parts.append(_("{n}x from their backpack").format(n=removed_pack))
+        if removed_worn:
+            parts.append(_("the one they were wearing"))
+        await ctx.send(
+            _("Removed **{item}** from {member}: {where}.").format(
+                item=name, member=escape(member.display_name), where=_(" and ").join(parts)
+            )
+        )
