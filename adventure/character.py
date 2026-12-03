@@ -1,26 +1,291 @@
 # -*- coding: utf-8 -*-
 import logging
 import time
+from datetime import datetime
 from typing import List, Optional, Union
 
 import discord
+from discord.utils import escape_markdown
 from beautifultable import ALIGN_LEFT, BeautifulTable
 from redbot.core import commands
 from redbot.core.i18n import Translator
-from redbot.core.utils import AsyncIter
 from redbot.core.utils.chat_formatting import bold, box, humanize_list, humanize_number
 
 from .abc import AdventureMixin
 from .bank import bank
 from .charsheet import Character, Item
-from .constants import Rarities, Slot
+from .constants import HeroClasses, Rarities, Slot
 from .converters import EquipableItemConverter, EquipmentConverter, SkillConverter
 from .helpers import ConfirmView, _title_case, escape, smart_embed
-from .menus import BaseMenu, SimpleSource
 
 _ = Translator("Adventure", __file__)
 
 log = logging.getLogger("red.cogs.adventure")
+
+
+class SetInfoView(discord.ui.LayoutView):
+    """The `setinfo` card, with a Close button only the person who asked can use."""
+
+    def __init__(self, author_id: int, container: discord.ui.Container):
+        super().__init__(timeout=300)
+        self.author_id = author_id
+        self.message: Optional[discord.Message] = None
+        self.container = container
+        self.close_row = discord.ui.ActionRow()
+        close = discord.ui.Button(label=_("Close"), style=discord.ButtonStyle.secondary, emoji="❌")
+        close.callback = self.close
+        self.close_row.add_item(close)
+        container.add_item(discord.ui.Separator())
+        container.add_item(self.close_row)
+        self.add_item(container)
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.author_id:
+            await interaction.response.send_message(_("Only the person who asked can close this."), ephemeral=True)
+            return False
+        return True
+
+    async def close(self, interaction: discord.Interaction):
+        self.stop()
+        await interaction.response.defer()
+        await interaction.delete_original_response()
+
+    async def on_timeout(self):
+        # Drop the button once it stops working, so nobody clicks a dead one.
+        self.container.remove_item(self.close_row)
+        if self.message is not None:
+            try:
+                await self.message.edit(view=self)
+            except discord.HTTPException:
+                pass
+
+
+class StatsView(discord.ui.LayoutView):
+    """The `stats` card: a character sheet, with Equipment and Class pages behind buttons."""
+
+    STATS = ("att", "cha", "int", "dex", "luck")
+    LABELS = ("ATT", "CHA", "INT", "DEX", "LUCK")
+
+    def __init__(self, author_id: int, c: Character, colour: discord.Colour):
+        super().__init__(timeout=300)
+        self.author_id = author_id
+        self.c = c
+        self.colour = colour
+        self.message: Optional[discord.Message] = None
+        self.container: Optional[discord.ui.Container] = None
+        self.button_row: Optional[discord.ui.ActionRow] = None
+        self.show("sheet")
+
+    # --- helpers -------------------------------------------------------------------------
+
+    @property
+    def hc(self) -> HeroClasses:
+        if self.c.heroclass and "name" in self.c.heroclass:
+            return self.c.hc
+        return HeroClasses.hero
+
+    def pet_text(self) -> Optional[str]:
+        if self.hc is not HeroClasses.ranger:
+            return None
+        pet = self.c.heroclass.get("pet") or {}
+        if not pet:
+            return _("Pet: none")
+        servant = any(x in self.c.sets for x in ["The Supreme One", "Ainz Ooal Gown"]) and pet.get("name") in [
+            "Albedo",
+            "Rubedo",
+            "Guardians of Nazarick",
+        ]
+        label = _("Servant") if servant else _("Pet")
+        return f"{label}: {escape_markdown(pet.get('name', ''))}"
+
+    def equipped(self) -> List[tuple]:
+        """(slot label, item or None) for every slot, with a two-handed item shown once."""
+        rows = []
+        for slot in Slot:
+            if slot is Slot.two_handed:
+                continue
+            item = getattr(self.c, slot.name)
+            if slot is Slot.right and item is not None and item.slot is Slot.two_handed:
+                continue
+            label = item.slot.get_name() if item is not None and item.slot is Slot.two_handed else slot.get_name()
+            rows.append((label, item))
+        return rows
+
+    def set_progress(self) -> List[str]:
+        worn = {}
+        for _label, item in self.equipped():
+            if item is not None and item.set:
+                names, parts = worn.get(item.set, (set(), item.parts))
+                names.add(item.name)
+                worn[item.set] = (names, parts)
+        lines = []
+        for set_name, (names, parts) in sorted(worn.items()):
+            done = " \N{WHITE HEAVY CHECK MARK}" if len(names) >= parts else ""
+            lines.append(f"{escape_markdown(set_name)} {len(names)}/{parts}{done}")
+        return lines
+
+    @staticmethod
+    def pct(mult: float) -> str:
+        value = round((mult - 1) * 100)
+        return f"+{value}%" if value >= 0 else f"{value}%"
+
+    # --- pages ---------------------------------------------------------------------------
+
+    def sheet_sections(self) -> List[str]:
+        c = self.c
+        name = escape_markdown(c.user.display_name)
+        header = _("## {name}\nLevel {lvl} {hc} · Rebirths {rebirths} · Max level {maxlevel}").format(
+            name=name,
+            lvl=humanize_number(min(c.lvl, c.maxlevel)),
+            hc=self.hc.class_name,
+            rebirths=humanize_number(c.rebirths),
+            maxlevel=humanize_number(c.maxlevel),
+        )
+        if c.lvl >= c.maxlevel:
+            header += _("\n-# \N{WARNING SIGN}\N{VARIATION SELECTOR-16} Max level reached. Rebirth to keep gaining levels and XP.")
+        else:
+            header += _("\nXP {xp} / {next_lvl}").format(
+                xp=humanize_number(round(c.exp)), next_lvl=humanize_number(int((c.lvl + 1) ** 3.5))
+            )
+
+        totals = (c.total_att, c.total_cha, c.total_int, c.dex, c.luck)
+        stats = _("### Stats\n") + " · ".join(
+            f"**{label}** {humanize_number(value)}" for label, value in zip(self.LABELS, totals)
+        )
+        skill_bits = [
+            f"+{humanize_number(c.skill[key])} {label}"
+            for key, label in (("att", "ATT"), ("cha", "CHA"), ("int", "INT"))
+            if c.skill.get(key, 0)
+        ]
+        stats += _("\n-# Includes gear, rebirths and set bonuses")
+        stats += _(", plus skill points ({skills}).").format(skills=", ".join(skill_bits)) if skill_bits else "."
+
+        bonus = c.gear_set_bonus
+        daymult = c.daily_bonus.get(str(datetime.today().isoweekday()), 0)
+        bonuses = _("### Bonuses\nStats {stat} · XP {xp} · Currency {cp}").format(
+            stat=self.pct(bonus.get("statmult", 1)),
+            xp=self.pct(bonus.get("xpmult", 1) + daymult),
+            cp=self.pct(bonus.get("cpmult", 1) + daymult),
+        )
+        if daymult:
+            bonuses += _(" · \N{PARTY POPPER} Daily bonus")
+        flat = [
+            f"+{humanize_number(bonus.get(s, 0))} {label}" if bonus.get(s, 0) > 0 else f"{humanize_number(bonus.get(s, 0))} {label}"
+            for s, label in zip(self.STATS, self.LABELS)
+            if bonus.get(s, 0)
+        ]
+        if flat:
+            bonuses += _("\nFlat set bonus: {flat}").format(flat=" · ".join(flat))
+        progress = self.set_progress()
+        bonuses += _("\nSets: {sets}").format(sets=" · ".join(progress) if progress else _("none"))
+
+        footer = _("\N{MONEY BAG} {bal} · \N{SCHOOL SATCHEL} {bp}/{bp_total} · Unspent skill points: {pool}").format(
+            bal=humanize_number(c.bal),
+            bp=humanize_number(len(c.backpack)),
+            bp_total=c.get_backpack_slots(),
+            pool=humanize_number(max(c.skill.get("pool", 0), 0)),
+        )
+        pet = self.pet_text()
+        if pet:
+            footer += f"\n{pet}"
+        return [header, stats, bonuses, footer]
+
+    def equipment_sections(self) -> List[str]:
+        c = self.c
+        mult = c.gear_set_bonus.get("statmult", 1)
+        header = _("## {name}'s equipment\n-# Stats are ATT / CHA / INT / DEX / LUCK, after your ×{mult:g} stat multiplier.").format(
+            name=escape_markdown(c.user.display_name), mult=round(mult, 2)
+        )
+        lines = []
+        for label, item in self.equipped():
+            if item is None:
+                lines.append(_("**{slot}** · *empty*").format(slot=label))
+                continue
+            weight = 2 if item.slot is Slot.two_handed else 1
+            values = " / ".join(humanize_number(int(getattr(item, s) * weight * mult)) for s in self.STATS)
+            need = c.equip_level(item)
+            details = [values, _("Lvl {lvl}").format(lvl=humanize_number(need))]
+            if need > c.lvl:
+                details[-1] += " \N{WARNING SIGN}\N{VARIATION SELECTOR-16}"
+            if item.rarity in [Rarities.legendary, Rarities.event, Rarities.ascended] and item.degrade >= 0:
+                details.append(_("Degrade {n}").format(n=item.degrade))
+            if item.set:
+                details.append(escape_markdown(item.set))
+            emoji = Rarities.emojis().get(item.rarity, "")
+            lines.append(f"**{label}** · {emoji} {escape_markdown(item.name)}\n-# " + " · ".join(details))
+        return [header, "\n".join(lines)]
+
+    def class_sections(self) -> List[str]:
+        text = f"## {self.hc.class_name}\n{self.hc.desc()}"
+        pet = self.pet_text()
+        if pet:
+            text += f"\n\n{pet}"
+        return [text]
+
+    # --- layout --------------------------------------------------------------------------
+
+    def show(self, page: str):
+        sections = {
+            "sheet": self.sheet_sections,
+            "equipment": self.equipment_sections,
+            "class": self.class_sections,
+        }[page]()
+        self.clear_items()
+        container = discord.ui.Container(accent_colour=self.colour)
+        for i, section in enumerate(sections):
+            if i:
+                container.add_item(discord.ui.Separator())
+            container.add_item(discord.ui.TextDisplay(section))
+
+        row = discord.ui.ActionRow()
+        if page == "sheet":
+            buttons = [
+                (_("Equipment"), "\N{SHIELD}\N{VARIATION SELECTOR-16}", "equipment"),
+                (_("Class"), "\N{OPEN BOOK}", "class"),
+            ]
+        else:
+            buttons = [(_("Back"), "\N{LEFTWARDS BLACK ARROW}\N{VARIATION SELECTOR-16}", "sheet")]
+        for label, emoji, target in buttons:
+            button = discord.ui.Button(label=label, emoji=emoji, style=discord.ButtonStyle.primary)
+            button.callback = self._go_to(target)
+            row.add_item(button)
+        close = discord.ui.Button(label=_("Close"), emoji="\N{CROSS MARK}", style=discord.ButtonStyle.secondary)
+        close.callback = self.close
+        row.add_item(close)
+        container.add_item(discord.ui.Separator())
+        container.add_item(row)
+        self.add_item(container)
+        self.container, self.button_row = container, row
+
+    def _go_to(self, page: str):
+        async def callback(interaction: discord.Interaction):
+            self.show(page)
+            await interaction.response.edit_message(view=self)
+
+        return callback
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.author_id:
+            await interaction.response.send_message(
+                _("Only the person who used this command can use these buttons."), ephemeral=True
+            )
+            return False
+        return True
+
+    async def close(self, interaction: discord.Interaction):
+        self.stop()
+        await interaction.response.defer()
+        await interaction.delete_original_response()
+
+    async def on_timeout(self):
+        # Drop the buttons once they stop working, so nobody clicks dead ones.
+        if self.container is not None and self.button_row is not None:
+            self.container.remove_item(self.button_row)
+        if self.message is not None:
+            try:
+                await self.message.edit(view=self)
+            except discord.HTTPException:
+                pass
 
 
 class CharacterCommands(AdventureMixin):
@@ -212,11 +477,12 @@ class CharacterCommands(AdventureMixin):
             for name, data in self.TR_GEAR_SET.items()
             if data["set"] == title_cased_set_name
         ]
-        await ctx.send(view=self._set_info_view(c, title_cased_set_name, sets, pieces))
+        view = self._set_info_view(ctx.author.id, c, title_cased_set_name, sets, pieces)
+        view.message = await ctx.send(view=view)
 
     def _set_info_view(
-        self, c: Character, set_name: str, bonuses: List[dict], pieces: List[Item]
-    ) -> discord.ui.LayoutView:
+        self, author_id: int, c: Character, set_name: str, bonuses: List[dict], pieces: List[Item]
+    ) -> "SetInfoView":
         """Build the components v2 layout for `setinfo`."""
         stats = ("att", "cha", "int", "dex", "luck")
         labels = ("ATT", "CHA", "INT", "DEX", "LUCK")
@@ -304,9 +570,7 @@ class CharacterCommands(AdventureMixin):
             if i:
                 container.add_item(discord.ui.Separator())
             container.add_item(discord.ui.TextDisplay(section))
-        view = discord.ui.LayoutView(timeout=None)
-        view.add_item(container)
-        return view
+        return SetInfoView(author_id, container)
 
     @set_show.autocomplete("set_name")
     async def set_show_autocomplete(
@@ -320,7 +584,6 @@ class CharacterCommands(AdventureMixin):
         return choices[:25]
 
     @commands.hybrid_command()
-    @commands.bot_has_permissions(add_reactions=True)
     async def stats(self, ctx: commands.Context, *, user: Union[discord.Member, discord.User] = None):
         """This draws up a character sheet of you or an optionally specified member."""
         if not await self.allow_in_dm(ctx):
@@ -335,29 +598,8 @@ class CharacterCommands(AdventureMixin):
             log.exception("Error with the new character sheet")
             return
         await ctx.defer()
-        items = c.get_current_equipment(return_place_holder=True)
-        msg = _("{}'s Character Sheet\n\n").format(escape(user.display_name))
-        msg_len = len(msg)
-        items_names = set()
-        rows = []
-        msgs = []
-        async for index, item in AsyncIter(items, steps=100).enumerate(start=1):
-            item_name = str(item)
-            slots = item.slot
-            slot_name = item.slot.get_name()
-            if (item_name, slots, slot_name) in items_names:
-                continue
-            items_names.add((item_name, slots, slot_name))
-            rows.append(item)
-        tables = await c.make_backpack_tables(rows, msg)
-        for t in tables:
-            msgs.append(str(t))
-        await BaseMenu(
-            source=SimpleSource([box(c, lang="ansi"), *msgs]),
-            delete_message_after=True,
-            clear_reactions_after=True,
-            timeout=180,
-        ).start(ctx=ctx)
+        view = StatsView(ctx.author.id, c, await ctx.embed_colour())
+        view.message = await ctx.send(view=view)
 
     @commands.hybrid_command()
     async def unequip(self, ctx: commands.Context, *, item: EquipmentConverter):
