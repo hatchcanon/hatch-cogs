@@ -2726,11 +2726,12 @@ class Adventure(
             if c.heroclass.get("pet", {}).get("bonuses", {}).get("always", False):
                 roll = 5
             if roll == 5 and c.hc is HeroClasses.ranger and c.heroclass["pet"]:
-                petxp = int(userxp * c.heroclass["pet"]["bonus"])
+                # The pet adds its bonus above 1 (1.21 means +21%), matching the message below.
+                petxp = int(userxp * (c.heroclass["pet"]["bonus"] - 1))
                 newxp += petxp
                 userxp += petxp
                 self._rewards[user.id]["xp"] = userxp
-                petcp = int(usercp * c.heroclass["pet"]["bonus"])
+                petcp = int(usercp * (c.heroclass["pet"]["bonus"] - 1))
                 newcp += petcp
                 usercp += petcp
                 self._rewards[user.id]["cp"] = usercp

@@ -96,7 +96,15 @@ class StatsView(discord.ui.LayoutView):
             "Guardians of Nazarick",
         ]
         label = _("Servant") if servant else _("Pet")
-        return f"{label}: {escape_markdown(pet.get('name', ''))}"
+        text = f"{label}: {escape_markdown(pet.get('name', ''))}"
+        bonuses = pet.get("bonuses", {})
+        reward = round((pet.get("bonus", 1) - 1) * 100)
+        if reward:
+            how_often = _("every adventure") if bonuses.get("always") else _("1 in 5 adventures")
+            text += _(" · +{reward}% XP & currency ({how_often})").format(reward=reward, how_often=how_often)
+        if bonuses.get("crit"):
+            text += _(" · Crit {crit}").format(crit=bonuses["crit"])
+        return text
 
     def equipped(self) -> List[tuple]:
         """(slot label, item or None) for every slot, with a two-handed item shown once."""
