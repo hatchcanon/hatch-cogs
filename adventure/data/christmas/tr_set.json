@@ -74,13 +74,13 @@
     "Necklace Of The Dreadnaught": {"slot": ["neck"], "set": "Dreadnaughts Battlegear", "parts": 9, "att": 15, "cha": 0, "int": 23, "dex": 0, "luck": 0, "rarity": "set"},
     "Ring Of The Dreadnaught": {"slot": ["ring"], "set": "Dreadnaughts Battlegear", "parts": 9, "att": 15, "cha": 0, "int": 23, "dex": 0, "luck": 0, "rarity": "set"},
 
-    "Santas Red Velvet Coat": {"slot": ["chest"], "set": "Santa's", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"},
-    "Santas Black Leather Belt": {"slot": ["belt"], "set": "Santa's", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"},
-    "Santas Chimney Boots": {"slot": ["boots"], "set": "Santa's", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"},
-    "Santas Fur-Trimmed Mittens": {"slot": ["gloves"], "set": "Santa's", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"},
-    "Santas Red Trousers": {"slot": ["legs"], "set": "Santa's", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"},
-    "Santas Gold Ring": {"slot": ["ring"], "set": "Santa's", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"},
-    "Santas Naughty Or Nice List": {"slot": ["charm"], "set": "Santa's", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"},
-    "Santas Toy Sack": {"slot": ["left"], "set": "Santa's", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"},
-    "Santas Candy Cane Staff": {"slot": ["right"], "set": "Santa's", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"}
+    "Santas Red Velvet Coat": {"slot": ["chest"], "set": "Santas", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"},
+    "Santas Black Leather Belt": {"slot": ["belt"], "set": "Santas", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"},
+    "Santas Chimney Boots": {"slot": ["boots"], "set": "Santas", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"},
+    "Santas Fur-Trimmed Mittens": {"slot": ["gloves"], "set": "Santas", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"},
+    "Santas Red Trousers": {"slot": ["legs"], "set": "Santas", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"},
+    "Santas Gold Ring": {"slot": ["ring"], "set": "Santas", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"},
+    "Santas Naughty Or Nice List": {"slot": ["charm"], "set": "Santas", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"},
+    "Santas Toy Sack": {"slot": ["left"], "set": "Santas", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"},
+    "Santas Candy Cane Staff": {"slot": ["right"], "set": "Santas", "parts": 9, "att": 84, "cha": 84, "int": 11, "dex": 11, "luck": 10, "rarity": "set"}
 }
