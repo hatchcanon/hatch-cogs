@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 import logging
 import time
-from operator import itemgetter
 from typing import List, Optional, Union
 
 import discord
@@ -208,75 +207,106 @@ class CharacterCommands(AdventureMixin):
             log.exception("Error with the new character sheet", exc_info=exc)
             return
 
-        bonus_list = sorted(sets, key=itemgetter("parts"))
-        msg_list = []
-        for bonus in bonus_list:
-            parts = bonus.get("parts", 0)
-            attack = bonus.get("att", 0)
-            charisma = bonus.get("cha", 0)
-            intelligence = bonus.get("int", 0)
-            dexterity = bonus.get("dex", 0)
-            luck = bonus.get("luck", 0)
+        pieces = [
+            Item.from_json(ctx, {name: data})
+            for name, data in self.TR_GEAR_SET.items()
+            if data["set"] == title_cased_set_name
+        ]
+        await ctx.send(view=self._set_info_view(c, title_cased_set_name, sets, pieces))
 
-            attack = f"+{attack}" if attack > 0 else f"{attack}"
-            charisma = f"+{charisma}" if charisma > 0 else f"{charisma}"
-            intelligence = f"+{intelligence}" if intelligence > 0 else f"{intelligence}"
-            dexterity = f"+{dexterity}" if dexterity > 0 else f"{dexterity}"
-            luck = f"+{luck}" if luck > 0 else f"{luck}"
+    def _set_info_view(
+        self, c: Character, set_name: str, bonuses: List[dict], pieces: List[Item]
+    ) -> discord.ui.LayoutView:
+        """Build the components v2 layout for `setinfo`."""
+        stats = ("att", "cha", "int", "dex", "luck")
+        labels = ("ATT", "CHA", "INT", "DEX", "LUCK")
+        mults = (("statmult", _("Stats")), ("xpmult", _("XP")), ("cpmult", _("Currency")))
+        total_parts = max([b.get("parts", 0) for b in bonuses] + [len(pieces)])
 
-            statmult = round((bonus.get("statmult", 1) - 1) * 100)
-            xpmult = round((bonus.get("xpmult", 1) - 1) * 100)
-            cpmult = round((bonus.get("cpmult", 1) - 1) * 100)
+        def signed(n: int) -> str:
+            return f"+{humanize_number(n)}" if n > 0 else humanize_number(n)
 
-            statmult = f"+{statmult}%" if statmult > 0 else f"{statmult}%"
-            xpmult = f"+{xpmult}%" if xpmult > 0 else f"{xpmult}%"
-            cpmult = f"+{cpmult}%" if cpmult > 0 else f"{cpmult}%"
+        def stat_line(values) -> str:
+            return " · ".join(f"{signed(v)} {label}" for v, label in zip(values, labels))
 
-            breakdown = _(
-                "Attack:                [{attack}]\n"
-                "Charisma:              [{charisma}]\n"
-                "Intelligence:          [{intelligence}]\n"
-                "Dexterity:             [{dexterity}]\n"
-                "Luck:                  [{luck}]\n"
-                "Stat Mulitplier:       [{statmult}]\n"
-                "XP Multiplier:         [{xpmult}]\n"
-                "Currency Multiplier:   [{cpmult}]\n\n"
-            ).format(
-                attack=attack,
-                charisma=charisma,
-                intelligence=intelligence,
-                dexterity=dexterity,
-                luck=luck,
-                statmult=statmult,
-                xpmult=xpmult,
-                cpmult=cpmult,
-            )
-            stats_msg = _("{set_name} - {part_val} Part Bonus\n\n").format(
-                set_name=title_cased_set_name, part_val=parts
-            )
-            stats_msg += breakdown
-            stats_msg += "Multiple complete set bonuses stack."
-            msg_list.append(box(stats_msg, lang="ini"))
+        def weight(item: Item) -> int:
+            return 2 if item.slot is Slot.two_handed else 1
 
-        dummy_items = []
-        for name, data in self.TR_GEAR_SET.items():
-            if data["set"] != title_cased_set_name:
-                continue
-            dummy_items.append(Item.from_json(ctx, {name: data}))
+        # Which pieces the user has: worn, in the backpack, or neither.
+        worn = {i.name for i in c.get_current_equipment() if i.set == set_name}
+        in_pack = {i.name for i in c.backpack.values() if i.set == set_name} - worn
 
-        loadout_display = await c.make_backpack_tables(
-            dummy_items, title=_("{set_name} Set Pieces\n\n").format(set_name=title_cased_set_name), include_total=True
+        # Header
+        header = _("## {set_name}\n{parts}-piece set").format(set_name=set_name, parts=total_parts)
+        if pieces:
+            base_lvl = max(i.lvl for i in pieces)
+            your_lvl = max(c.equip_level(i) for i in pieces)
+            header += _(" · Equip level {lvl}").format(lvl=humanize_number(base_lvl))
+            if your_lvl != base_lvl:
+                header += _(" ({lvl} for you after rebirths)").format(lvl=humanize_number(your_lvl))
+        header += _("\nYou're wearing **{worn}/{parts}** · own **{owned}/{parts}**").format(
+            worn=len(worn), owned=len(worn) + len(in_pack), parts=total_parts
         )
-        msg_list.extend([str(table) for table in loadout_display])
-        backpack_contents = await c.get_backpack(set_name=title_cased_set_name, clean=True)
-        if backpack_contents:
-            msg_list.extend([str(table) for table in backpack_contents])
-        await BaseMenu(
-            source=SimpleSource(msg_list),
-            delete_message_after=True,
-            clear_reactions_after=True,
-            timeout=180,
-        ).start(ctx=ctx)
+
+        # Item stats: one line when every piece is the same, otherwise the full-set total only.
+        totals = [sum(getattr(i, s) * weight(i) for i in pieces) for s in stats]
+        per_piece = {tuple(getattr(i, s) for s in stats) for i in pieces}
+        item_text = _("### Item stats\n")
+        if len(per_piece) == 1 and all(i.slot is not Slot.two_handed for i in pieces):
+            item_text += _("Each piece: {stats}\n").format(stats=stat_line(next(iter(per_piece))))
+            item_text += _("Full set ({n} × each): {stats}").format(n=len(pieces), stats=stat_line(totals))
+        else:
+            item_text += _("Full set: {stats}").format(stats=stat_line(totals))
+
+        # Bonus tiers, as running totals since tiers stack.
+        tier_lines = [_("### Set bonuses\n-# Tiers stack, so each line is everything you get at that many pieces.")]
+        flat = [0] * len(stats)
+        running = {key: 1.0 for key, _label in mults}
+        for bonus in sorted(bonuses, key=lambda b: b.get("parts", 0)):
+            parts = bonus.get("parts", 0)
+            flat = [f + bonus.get(s, 0) for f, s in zip(flat, stats)]
+            previous = dict(running)
+            for key, _label in mults:
+                running[key] += bonus.get(key, 1) - 1
+            mark = "\N{WHITE HEAVY CHECK MARK}" if len(worn) >= parts else "\N{WHITE LARGE SQUARE}"
+            mult_text = " · ".join(f"{label} ×{round(running[key], 2):g}" for key, label in mults)
+            drops = [label for key, label in mults if running[key] < previous[key]]
+            line = f"{mark} **{parts}** — {stat_line(flat)}\n-# {mult_text}"
+            if drops:
+                line += _(" · \N{WARNING SIGN}\N{VARIATION SELECTOR-16} {stats} drops").format(
+                    stats=humanize_list(drops)
+                )
+            tier_lines.append(line)
+
+        # What a full set adds up to, with the same formula as Character.get_stat_value.
+        full_text = _("### Full set result\n{stats}\n-# Item stats × {mult:g} + flat bonus. The stat multiplier applies to all your gear.").format(
+            stats=stat_line([int(t * running["statmult"]) + f for t, f in zip(totals, flat)]),
+            mult=round(running["statmult"], 2),
+        )
+
+        # Piece checklist
+        piece_lines = [_("### Pieces")]
+        for item in sorted(pieces, key=lambda i: i.slot.get_name()):
+            if item.name in worn:
+                mark = "\N{WHITE HEAVY CHECK MARK}"
+            elif item.name in in_pack:
+                mark = "\N{SCHOOL SATCHEL}"
+            else:
+                mark = "\N{WHITE LARGE SQUARE}"
+            piece_lines.append(f"{mark} {item.name} — {item.slot.get_name()}")
+        piece_lines.append(_("-# \N{WHITE HEAVY CHECK MARK} wearing · \N{SCHOOL SATCHEL} in backpack · \N{WHITE LARGE SQUARE} missing"))
+
+        container = discord.ui.Container(accent_colour=discord.Colour.red())
+        sections = [header, item_text, "\n".join(tier_lines), full_text, "\n".join(piece_lines)]
+        if not pieces:
+            sections = [header, "\n".join(tier_lines)]
+        for i, section in enumerate(sections):
+            if i:
+                container.add_item(discord.ui.Separator())
+            container.add_item(discord.ui.TextDisplay(section))
+        view = discord.ui.LayoutView(timeout=None)
+        view.add_item(container)
+        return view
 
     @set_show.autocomplete("set_name")
     async def set_show_autocomplete(
