@@ -1,0 +1,16 @@
+{
+    "name": "Facts",
+    "author": ["hatch"],
+    "description": "Pull a random useless fact from uselessfacts.jsph.pl",
+    "install_msg": "Thanks for installing Facts! Use `[p]ray` for a random fact.",
+    "short": "Random useless facts",
+    "min_bot_version": "3.5.0",
+    "min_python_version": [3, 8, 0],
+    "type": "COG",
+    "requirements": [],
+    "tags": [
+        "fun",
+        "facts"
+    ],
+    "end_user_data_statement": "This cog does not store any end user data."
+}
