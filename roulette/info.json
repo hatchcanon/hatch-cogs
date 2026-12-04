@@ -1,0 +1,19 @@
+{
+    "name": "Roulette",
+    "author": ["hatch"],
+    "description": "Single-zero roulette with inside and outside bets, paid through the Red bank",
+    "install_msg": "Thanks for installing Roulette! Use `[p]roulette <amount> <bet>` or `/roulette` (sync with `[p]slash sync`). See `[p]roulettebets` for bet types.",
+    "short": "Roulette with inside and outside bets",
+    "min_bot_version": "3.5.0",
+    "min_python_version": [3, 8, 0],
+    "type": "COG",
+    "requirements": [],
+    "tags": [
+        "gaming",
+        "gambling",
+        "roulette",
+        "betting",
+        "slash"
+    ],
+    "end_user_data_statement": "This cog does not store any end user data. All balance data is handled through Red-DiscordBot's built-in bank system."
+}

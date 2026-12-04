@@ -12,18 +12,35 @@
 </p>
 <h4 align="center">Cogs made for Red-DiscordBot.</h4>
 
-# Installation
-`[p]repo add hatch-cogs https://github.com/hatchcanon/hatch-cogs`
+## Installation
 
-# Cog list
-| Cog                | Description                                                                                                                                                                                                                  |
-|--------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| teamgenerator         | <details><summary>Team Generator</summary>Can provide random maps too.</details>                                                                                                   |
-| gameping          | <details><summary>Ping your discord for friends</summary>works for any game with parameters</details>                                                                       |
-| riotgameping          | <details><summary>Ping for valorant or league games</summary>default looks for 4 for 30 minutes. Can ping custom number and custom time</details>                                                                       |
-| wordle          | <details><summary>Wordle Tracker</summary>Paste your results in a channel to track</details>                                                                       |
-| emojisteal          | <details><summary>Copy emojis and stickers</summary>Copy emojis/stickers from other servers into yours, and list what's already in a server</details>                                                                       |
-| adventurehelper          | <details><summary>Strategic guidance for adventure encounters</summary>Suggests how to approach adventure encounters based on enemy attributes. Requires <a href="https://github.com/aikaterna/gobcog">adventure</a>. Toggle with `[p]adventurehelper toggle`</details>                                                                       |
-| utility          | <details><summary>Random utilities</summary>Includes `[p]womp forage`, where Womp finds you something random and an AI narrates the outcome in D&D style (Gemini or OpenRouter)</details>                                                                       |
+```
+[p]repo add hatch-cogs https://github.com/hatchcanon/hatch-cogs
+[p]cog install hatch-cogs <cog>
+[p]load <cog>
+```
 
-redbot hatchtest --dev
+Cogs with slash commands need `[p]slash sync` after loading.
+
+## Cogs
+
+### Games
+
+| Cog | What it does | Commands |
+|-----|--------------|----------|
+| **adventure** | RPG for Discord, based on the GoblinsComic Adventure Party cog (aikaterna's gobcog). | `[p]adventure`, `[p]help Adventure` |
+| **adventurehelper** | Strategic advice for adventure encounters based on enemy attributes, plus forge simulator and stat tools. Requires **adventure**. | `[p]adventurehelper toggle`, `[p]forgesim` |
+| **idlecord** | Idle hero-collector RPG: collect heroes from four factions, build a five-hero formation, push the campaign and ascend while idle loot piles up. | `[p]idlecord start`, `[p]idlecord summon`, `[p]idlecord campaign` |
+| **dicegame** | Animal dice betting with 30-second rounds, paid through the Red bank, with a won/lost leaderboard. | `/dicegame`, `/diceleaderboard` |
+| **roulette** | Single-zero roulette with inside bets (straight, split, street, corner, first four, six line) and outside bets (red/black, odd/even, low/high, dozens, columns), paid through the Red bank. | `[p]roulette <amount> <bet>`, `[p]roulettebets` |
+| **wordle** | Tracks Wordle results pasted in a channel, with per-member stats and a leaderboard. | `[p]wordlechannel`, `[p]wordlestats`, `[p]wordletop` |
+
+### Utility
+
+| Cog | What it does | Commands |
+|-----|--------------|----------|
+| **riotgameping** | Ping for Valorant or League games with Join buttons. Waits for 4 players for 30 minutes by default; both can be changed. | `/val`, `/lol`, `[p]gamepingset` |
+| **emojisteal** | Copy emojis and stickers from other servers into yours, and list what a server already has. | `[p]emote copy`, `[p]sticker copy` |
+| **utility** | Misc tools. Womp finds you something random and an AI (Gemini or OpenRouter) narrates it D&D style. | `[p]womp forage`, `/womp` |
+| **facts** | Posts a random fact from [uselessfacts.jsph.pl](https://uselessfacts.jsph.pl/). | `[p]ray` |
+| **teamgenerator** | Splits your voice channel into teams for custom games, optionally with a random Valorant or CS:GO map. | `[p]team [val\|csgo]` |
